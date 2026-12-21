@@ -4,16 +4,17 @@ import { Environment } from '@react-three/drei'
 import * as THREE from 'three'
 import { gsap, ScrollTrigger, useGSAP } from '../gsapConfig'
 import useVisibleFrameloop from '../../hooks/useVisibleFrameloop'
-import { canvasDpr, useHdrEnv, canvasGl } from '../../utils/perf'
+import { canvasDpr, useHdrEnv, canvasGl, layoutBucket } from '../../utils/perf'
 import { STEPS, getSceneLayout } from './steps'
 import GlassSphere from './GlassSphere'
 import StepBubble from './StepBubble'
 import ConnectionArc from './ConnectionArc'
 
-function CameraRig({ mouse, target, focus }) {
+function CameraRig({ mouse, target, focus, sectionEl }) {
   const { camera } = useThree()
   const base = useRef(new THREE.Vector3(...target))
   const drift = useRef({ x: 0, y: 0 })
+  const driftTl = useRef(null)
 
   useEffect(() => {
     base.current.set(target[0], target[1], target[2])
@@ -22,16 +23,35 @@ function CameraRig({ mouse, target, focus }) {
   useEffect(() => {
     const tl = gsap.timeline({ repeat: -1, yoyo: true, defaults: { ease: 'sine.inOut' } })
     tl.to(drift.current, { x: 0.22, y: 0.12, duration: 9 })
+    driftTl.current = tl
+
     const onVis = () => {
       if (document.hidden) tl.pause()
       else tl.resume()
     }
     document.addEventListener('visibilitychange', onVis)
+
+    let gate
+    if (sectionEl) {
+      gate = ScrollTrigger.create({
+        trigger: sectionEl,
+        start: 'top bottom',
+        end: 'bottom top',
+        onToggle: (self) => {
+          if (document.hidden) return
+          self.isActive ? tl.resume() : tl.pause()
+        },
+      })
+      if (!gate.isActive) tl.pause()
+    }
+
     return () => {
       document.removeEventListener('visibilitychange', onVis)
+      gate?.kill()
       tl.kill()
+      driftTl.current = null
     }
-  }, [])
+  }, [sectionEl])
 
   useFrame(() => {
     if (focus) {
@@ -380,7 +400,7 @@ function SceneContent({ sectionEl, layout, selectedIndex, onSelectBubble, onIntr
 
   return (
     <>
-      <CameraRig mouse={mouse} target={layout.camera} focus={focus} />
+      <CameraRig mouse={mouse} target={layout.camera} focus={focus} sectionEl={sectionEl} />
       {sectionEl && (
         <JourneyWorld
           sectionEl={sectionEl}
@@ -462,13 +482,16 @@ function StepDetailOverlay({ step }) {
 }
 
 export default function JourneyScene({ sectionEl, className = '' }) {
-  const [width, setWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1280,
+  const [bucket, setBucket] = useState(() =>
+    layoutBucket(typeof window !== 'undefined' ? window.innerWidth : 1280),
   )
   const [selectedIndex, setSelectedIndex] = useState(-1)
 
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth)
+    const onResize = () => {
+      const next = layoutBucket(window.innerWidth)
+      setBucket((prev) => (prev === next ? prev : next))
+    }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
@@ -481,7 +504,11 @@ export default function JourneyScene({ sectionEl, className = '' }) {
     return () => document.removeEventListener('click', onDocClick)
   }, [selectedIndex])
 
-  const layout = useMemo(() => getSceneLayout(width), [width])
+  const layout = useMemo(() => {
+    const width =
+      bucket === 'mobile' ? 480 : bucket === 'tablet' ? 900 : bucket === 'laptop' ? 1200 : 1440
+    return getSceneLayout(width)
+  }, [bucket])
   const [wrapRef, frameloop] = useVisibleFrameloop()
   const [envReady, setEnvReady] = useState(false)
   const selectedStep = selectedIndex >= 0 ? STEPS[selectedIndex] : null

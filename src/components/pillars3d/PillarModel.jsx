@@ -9,6 +9,21 @@ const TARGET_HEIGHT = 2.85
 const WARM_METAL = new THREE.Color('#c4785a')
 
 /**
+ * Collect materials once so fade tweens don't traverse the tree every tick.
+ */
+function cacheFadeMaterials(root) {
+  const mats = []
+  root.traverse((child) => {
+    if (!child.isMesh || !child.material) return
+    const list = Array.isArray(child.material) ? child.material : [child.material]
+    list.forEach((m) => {
+      if (m && !mats.includes(m)) mats.push(m)
+    })
+  })
+  root.userData.fadeMats = mats
+}
+
+/**
  * Sci-fi pillar GLB — clones scene + materials so three instances can share
  * one URL with independent opacity fades. Keeps original neon + reddish metal.
  */
@@ -29,6 +44,8 @@ export default function PillarModel({
 
     cloned.traverse((child) => {
       if (!child.isMesh || !child.material) return
+      // Geometry stays shared via Object3D.clone; only materials are unique.
+      child.frustumCulled = true
       const mats = Array.isArray(child.material) ? child.material : [child.material]
       const next = mats.map((src) => {
         let mat = matCache.get(src)
@@ -65,6 +82,7 @@ export default function PillarModel({
     cloned.scale.setScalar(s)
     cloned.position.set(-center.x * s, -box.min.y * s, -center.z * s)
 
+    cacheFadeMaterials(cloned)
     return cloned
   }, [scene])
 

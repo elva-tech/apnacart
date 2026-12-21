@@ -13,7 +13,9 @@ const PILLARS = [
 export default function Platform() {
   const [sectionEl, setSectionEl] = useState(null)
   const [headlineEl, setHeadlineEl] = useState(null)
-  const [isDesktop, setIsDesktop] = useState(false)
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false,
+  )
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')

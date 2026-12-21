@@ -12,7 +12,7 @@ const FONT_MEDIUM = '/fonts/inter-latin-500.woff'
  * Closed sits past π/2 (folded onto the base); open settles at π/2
  * so the screen lifts from the front toward the camera — not from behind.
  */
-export const LID_CLOSED_ANGLE = Math.PI 
+export const LID_CLOSED_ANGLE = Math.PI
 export const LID_OPEN_ANGLE = Math.PI / 2 + 0.1
 
 /** GLB is ~31 units wide; normalize to ~3 units. */
@@ -28,6 +28,48 @@ function meshList(node) {
   return out
 }
 
+/**
+ * Clone materials (and keep every map). Mutating the GLTF-cache materials
+ * previously disposed shared maps and permanently broke remounts / mobile.
+ */
+function prepareClone(scene) {
+  const root = scene.clone(true)
+  const matCache = new Map()
+
+  root.traverse((obj) => {
+    if (!obj.isMesh) return
+    obj.castShadow = false
+    obj.receiveShadow = false
+    obj.frustumCulled = true
+
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+    const next = mats.map((src) => {
+      if (!src) return src
+      let mat = matCache.get(src)
+      if (mat) return mat
+      mat = src.clone()
+      matCache.set(src, mat)
+
+      // Preserve texture quality; fix color space for correct mobile appearance
+      if (mat.map) {
+        mat.map.colorSpace = THREE.SRGBColorSpace
+        mat.map.anisotropy = Math.max(mat.map.anisotropy || 1, 4)
+        mat.map.needsUpdate = true
+      }
+      if (mat.emissiveMap) {
+        mat.emissiveMap.colorSpace = THREE.SRGBColorSpace
+      }
+      // Data maps stay linear (Three default) — do not force sRGB on them
+      mat.envMapIntensity = mat.envMapIntensity ?? 0.5
+      mat.needsUpdate = true
+      return mat
+    })
+    obj.material = Array.isArray(obj.material) ? next : next[0]
+  })
+
+  return root
+}
+
 export default function MacBookModel({
   groupRef,
   lidRef,
@@ -39,35 +81,7 @@ export default function MacBookModel({
   const { scene } = useGLTF(macUrl, true)
 
   const parts = useMemo(() => {
-    const root = scene.clone(true)
-    root.traverse((obj) => {
-      if (!obj.isMesh) return
-      obj.castShadow = false
-      obj.receiveShadow = false
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
-      mats.forEach((m) => {
-        if (!m) return
-        // Drop expensive maps — aluminium still reads fine with lit color only
-        if (m.normalMap) {
-          m.normalMap.dispose?.()
-          m.normalMap = null
-        }
-        if (m.roughnessMap) {
-          m.roughnessMap.dispose?.()
-          m.roughnessMap = null
-        }
-        if (m.metalnessMap) {
-          m.metalnessMap.dispose?.()
-          m.metalnessMap = null
-        }
-        if (m.aoMap) {
-          m.aoMap.dispose?.()
-          m.aoMap = null
-        }
-        m.envMapIntensity = 0.5
-        m.needsUpdate = true
-      })
-    })
+    const root = prepareClone(scene)
 
     const screen = root.getObjectByName('screen')
     const back = root.getObjectByName('back')
@@ -75,7 +89,9 @@ export default function MacBookModel({
     const body = root.getObjectByName('body')
 
     return {
-      screenPos: screen ? [screen.position.x, screen.position.y, screen.position.z] : [0, -0.413, -11.346],
+      screenPos: screen
+        ? [screen.position.x, screen.position.y, screen.position.z]
+        : [0, -0.413, -11.346],
       lidMeshes: meshList(back),
       matte,
       bodyMeshes: meshList(body),

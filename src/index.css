@@ -30,7 +30,8 @@
   src: url('https://fonts.cdnfonts.com/s/16219/Gilroy-Bold.woff') format('woff');
   font-weight: 700;
   font-style: normal;
-  font-display: swap;
+  /* optional = no late swap reflow if bold isn't ready in time */
+  font-display: optional;
 }
 
 @font-face {
@@ -38,7 +39,7 @@
   src: url('https://fonts.cdnfonts.com/s/16219/Gilroy-Heavy.woff') format('woff');
   font-weight: 800;
   font-style: normal;
-  font-display: swap;
+  font-display: optional;
 }
 
 @theme {

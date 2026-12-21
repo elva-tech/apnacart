@@ -4,12 +4,14 @@ import { ScrollTrigger } from './gsapConfig'
 /**
  * Defers mounting (and therefore the lazy-chunk fetch + any GLB/asset
  * loading) of a below-the-fold section until it's about to scroll into
- * view. Without this, React.lazy() sections all start fetching/parsing
- * immediately on initial page load — including heavy assets like the
- * Platform section's GLB models — which is what caused the page-wide
- * jank/hang right after Hero paints.
+ * view. Reserve `minHeight` so swapping placeholder → real section
+ * doesn't blow CLS (esp. Industries at 1000vh).
  */
-export default function DeferredSection({ children, rootMargin = '200px 0px' }) {
+export default function DeferredSection({
+  children,
+  rootMargin = '200px 0px',
+  minHeight = '100vh',
+}) {
   const placeholderRef = useRef(null)
   const [shouldRender, setShouldRender] = useState(false)
 
@@ -38,9 +40,15 @@ export default function DeferredSection({ children, rootMargin = '200px 0px' }) 
     return () => cancelAnimationFrame(id)
   }, [shouldRender])
 
+  const spacer = <div style={{ minHeight }} aria-hidden />
+
   if (shouldRender) {
-    return <Suspense fallback={null}>{children}</Suspense>
+    return <Suspense fallback={spacer}>{children}</Suspense>
   }
 
-  return <div ref={placeholderRef} style={{ minHeight: '100vh' }} />
+  return (
+    <div ref={placeholderRef} style={{ minHeight }}>
+      {null}
+    </div>
+  )
 }

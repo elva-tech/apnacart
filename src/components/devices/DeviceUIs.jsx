@@ -1,46 +1,16 @@
 import { memo } from 'react'
 import { cn } from '../cn'
 
-/** Tiny UI chrome shared by mock screens — CSS only, no images. */
-function Bar({ className = '' }) {
-  return <div className={cn('h-[3px] rounded-full bg-white/15', className)} aria-hidden="true" />
-}
+/**
+ * Feature / Hero mock UIs — filled, readable, no empty grey slabs.
+ * Sized to clip cleanly inside phone / tablet / dashboard frames.
+ */
 
-function Chip({ children, active }) {
-  return (
-    <span
-      className={cn(
-        'rounded px-1.5 py-0.5 text-[0.42rem] font-medium tracking-wide',
-        active ? 'bg-white/15 text-white/90' : 'bg-white/[0.06] text-white/45',
-      )}
-    >
-      {children}
-    </span>
-  )
-}
-
-function Row({ title, meta, accent }) {
-  return (
-    <div className="flex items-center gap-1.5 rounded-md bg-white/[0.04] px-1.5 py-1">
-      <span
-        className={cn('h-4 w-4 shrink-0 rounded', accent || 'bg-white/10')}
-        aria-hidden="true"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[0.48rem] font-medium text-white/80">{title}</p>
-        {meta ? <p className="truncate text-[0.38rem] text-white/35">{meta}</p> : null}
-      </div>
-    </div>
-  )
-}
-
-function ScreenShell({ children, className = '', pad = 'p-2' }) {
+function Screen({ children, className = '' }) {
   return (
     <div
       className={cn(
-        'flex h-full w-full flex-col overflow-hidden bg-[#0c0c0c]',
-        'bg-[radial-gradient(ellipse_90%_50%_at_50%_0%,rgba(255,255,255,0.06),transparent_50%)]',
-        pad,
+        'flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0e0e0e] text-white',
         className,
       )}
     >
@@ -49,225 +19,444 @@ function ScreenShell({ children, className = '', pad = 'p-2' }) {
   )
 }
 
-const CustomerApp = memo(function CustomerApp() {
+function StatusBar({ title, right }) {
   return (
-    <ScreenShell>
-      <div className="mb-1.5 flex items-center justify-between">
-        <Bar className="w-[34%]" />
-        <span className="text-[0.4rem] text-white/40">ApnaCart</span>
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-2.5 py-2">
+      <p className="truncate text-[0.58rem] font-semibold tracking-[-0.02em] text-white/90">{title}</p>
+      {right}
+    </div>
+  )
+}
+
+function Pill({ children, active }) {
+  return (
+    <span
+      className={cn(
+        'shrink-0 rounded-full px-2 py-0.5 text-[0.48rem] font-medium',
+        active ? 'bg-white text-black' : 'bg-white/[0.08] text-white/55',
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+function ListRow({ swatch, title, meta, trailing }) {
+  return (
+    <div className="flex items-center gap-2 rounded-lg bg-white/[0.045] px-2 py-1.5">
+      <span className={cn('h-7 w-7 shrink-0 rounded-md', swatch)} aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[0.55rem] font-medium text-white/90">{title}</p>
+        {meta ? <p className="truncate text-[0.42rem] text-white/40">{meta}</p> : null}
       </div>
-      <div className="mb-1.5 h-8 rounded-md bg-gradient-to-br from-white/12 to-white/[0.03]" />
-      <div className="mb-1.5 flex gap-1">
-        <Chip active>Grocery</Chip>
-        <Chip>Dairy</Chip>
-        <Chip>Snacks</Chip>
+      {trailing}
+    </div>
+  )
+}
+
+/** Customer ordering — grocery storefront, fills the phone. */
+const CustomerApp = memo(function CustomerApp() {
+  const products = [
+    { name: 'Amul Milk 1L', price: '₹58', tag: 'Fresh', tone: 'bg-sky-400/35' },
+    { name: 'Brown Bread', price: '₹45', tag: 'Bakery', tone: 'bg-amber-300/35' },
+    { name: 'Farm Eggs ×12', price: '₹84', tag: 'Protein', tone: 'bg-emerald-400/35' },
+    { name: 'Basmati 5kg', price: '₹520', tag: 'Staple', tone: 'bg-orange-300/30' },
+    { name: 'Sunflower Oil', price: '₹168', tag: 'Kitchen', tone: 'bg-yellow-300/30' },
+    { name: 'Atta 5kg', price: '₹248', tag: 'Staple', tone: 'bg-lime-300/30' },
+  ]
+
+  return (
+    <Screen>
+      <div className="flex shrink-0 items-center justify-between px-2.5 pt-2.5 pb-1.5">
+        <div className="min-w-0">
+          <p className="text-[0.4rem] uppercase tracking-[0.14em] text-white/40">Deliver to</p>
+          <p className="truncate text-[0.58rem] font-semibold text-white/90">Green Park · 12 min</p>
+        </div>
+        <span className="rounded-full bg-white/10 px-2 py-1 text-[0.42rem] text-white/70">Neha</span>
       </div>
-      <div className="grid grid-cols-2 gap-1">
-        <div className="aspect-square rounded-md bg-white/[0.06]" />
-        <div className="aspect-square rounded-md bg-white/[0.06]" />
-        <div className="aspect-square rounded-md bg-white/[0.05]" />
-        <div className="aspect-square rounded-md bg-white/[0.05]" />
+
+      <div className="mx-2.5 mb-2 flex shrink-0 items-center gap-1.5 rounded-lg bg-white/[0.07] px-2 py-1.5">
+        <span className="h-1.5 w-1.5 rounded-full bg-white/35" />
+        <span className="text-[0.48rem] text-white/45">Search milk, bread, atta…</span>
       </div>
-      <div className="mt-auto flex items-center justify-between rounded-md bg-white/10 px-1.5 py-1">
-        <span className="text-[0.42rem] text-white/70">2 items</span>
-        <span className="rounded bg-white/90 px-1.5 py-0.5 text-[0.38rem] font-semibold text-black">
-          Cart
+
+      <div className="mb-2 flex shrink-0 gap-1 overflow-hidden px-2.5">
+        <Pill active>All</Pill>
+        <Pill>Dairy</Pill>
+        <Pill>Bakery</Pill>
+        <Pill>Staples</Pill>
+      </div>
+
+      <div className="mx-2.5 mb-2 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500/25 via-white/[0.06] to-transparent px-3 py-2.5">
+        <p className="text-[0.42rem] font-medium uppercase tracking-[0.12em] text-emerald-200/80">
+          Today only
+        </p>
+        <p className="mt-0.5 text-[0.7rem] font-semibold tracking-[-0.02em] text-white">
+          Free delivery over ₹299
+        </p>
+        <p className="mt-0.5 text-[0.42rem] text-white/50">On 180+ everyday essentials</p>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden px-2.5">
+        {products.map((p) => (
+          <div
+            key={p.name}
+            className="flex items-center gap-2 rounded-xl border border-white/[0.05] bg-white/[0.04] p-1.5"
+          >
+            <div className={cn('flex h-10 w-10 shrink-0 items-end rounded-lg p-1', p.tone)}>
+              <span className="rounded bg-black/35 px-1 text-[0.32rem] text-white/80">{p.tag}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[0.55rem] font-medium text-white/90">{p.name}</p>
+              <p className="text-[0.42rem] text-white/40">In stock · 30–40 min</p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-[0.55rem] font-semibold text-white">{p.price}</p>
+              <span className="mt-0.5 inline-block rounded-md bg-white px-1.5 py-0.5 text-[0.38rem] font-bold text-black">
+                ADD
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-1.5 flex shrink-0 items-center justify-between border-t border-white/[0.06] bg-[#141414] px-2.5 py-2">
+        <div>
+          <p className="text-[0.42rem] text-white/45">3 items</p>
+          <p className="text-[0.62rem] font-semibold text-white">₹187</p>
+        </div>
+        <span className="rounded-lg bg-white px-3 py-1.5 text-[0.48rem] font-bold tracking-wide text-black">
+          View cart
         </span>
       </div>
-    </ScreenShell>
+    </Screen>
   )
 })
 
 const StoreDashboard = memo(function StoreDashboard() {
   return (
-    <ScreenShell pad="p-2.5" className="gap-1.5">
-      <div className="flex items-center justify-between">
-        <Bar className="w-[22%]" />
-        <div className="flex gap-1">
-          <Chip active>Live</Chip>
-          <Chip>Today</Chip>
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-1.5">
-        {['₹42k', '186', '12m'].map((v, i) => (
-          <div key={v} className="rounded-md bg-white/[0.05] px-1.5 py-1.5">
-            <p className="text-[0.38rem] text-white/35">{['Sales', 'Orders', 'Avg'][i]}</p>
-            <p className="text-[0.62rem] font-medium text-white/85">{v}</p>
+    <Screen>
+      <StatusBar
+        title="Store Dashboard"
+        right={
+          <div className="flex gap-1">
+            <Pill active>Live</Pill>
+            <Pill>Today</Pill>
+          </div>
+        }
+      />
+      <div className="grid shrink-0 grid-cols-3 gap-1.5 px-2.5 pt-2.5">
+        {[
+          ['₹42.8k', 'Sales'],
+          ['186', 'Orders'],
+          ['12m', 'Avg ETA'],
+        ].map(([v, l]) => (
+          <div key={l} className="rounded-xl bg-white/[0.05] px-2 py-2">
+            <p className="text-[0.4rem] text-white/40">{l}</p>
+            <p className="text-[0.78rem] font-semibold tracking-tight text-white">{v}</p>
           </div>
         ))}
       </div>
-      <div className="min-h-0 flex-1 space-y-1 overflow-hidden">
-        <Row title="Order #1842" meta="Packed · 4 items" accent="bg-emerald-400/40" />
-        <Row title="Order #1841" meta="Preparing" accent="bg-amber-300/35" />
-        <Row title="Order #1840" meta="Out for delivery" accent="bg-sky-400/35" />
-        <Row title="Order #1839" meta="Delivered" accent="bg-white/15" />
+      <p className="shrink-0 px-2.5 pt-2.5 text-[0.42rem] font-medium uppercase tracking-[0.14em] text-white/35">
+        Live queue
+      </p>
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden px-2.5 pt-1.5 pb-2.5">
+        <ListRow
+          swatch="bg-emerald-400/40"
+          title="#1842 · Neha Sharma"
+          meta="Packed · 4 items · Sector 12"
+          trailing={<span className="text-[0.4rem] text-emerald-300/90">Ready</span>}
+        />
+        <ListRow
+          swatch="bg-amber-300/40"
+          title="#1841 · Rahul Verma"
+          meta="Preparing · 7 items"
+          trailing={<span className="text-[0.4rem] text-amber-200/90">Kitchen</span>}
+        />
+        <ListRow
+          swatch="bg-sky-400/40"
+          title="#1840 · Ananya Iyer"
+          meta="Out for delivery · Aman"
+          trailing={<span className="text-[0.4rem] text-sky-300/90">Live</span>}
+        />
+        <ListRow
+          swatch="bg-white/15"
+          title="#1839 · Kabir Singh"
+          meta="Delivered · 11:42"
+          trailing={<span className="text-[0.4rem] text-white/40">Done</span>}
+        />
+        <ListRow
+          swatch="bg-white/15"
+          title="#1838 · Meera Joshi"
+          meta="Delivered · 11:18"
+          trailing={<span className="text-[0.4rem] text-white/40">Done</span>}
+        />
       </div>
-    </ScreenShell>
+    </Screen>
   )
 })
 
 const DeliveryDashboard = memo(function DeliveryDashboard() {
   return (
-    <ScreenShell>
-      <div className="mb-1.5 flex items-center justify-between">
-        <Bar className="w-[40%]" />
-        <Chip active>Routes</Chip>
+    <Screen>
+      <StatusBar title="Delivery Desk" right={<Pill active>12 live</Pill>} />
+      <div className="relative mx-2.5 mt-2.5 h-[30%] min-h-[5.5rem] shrink-0 overflow-hidden rounded-xl bg-[#161616]">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_40%,rgba(56,189,248,0.18),transparent_45%),radial-gradient(circle_at_70%_65%,rgba(52,211,153,0.16),transparent_40%)]" />
+        <div className="absolute inset-3 rounded-lg border border-dashed border-white/10" />
+        <span className="absolute top-[28%] left-[22%] h-2 w-2 rounded-full bg-sky-300 shadow-[0_0_10px_rgba(125,211,252,0.8)]" />
+        <span className="absolute top-[48%] left-[52%] h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.8)]" />
+        <span className="absolute top-[62%] left-[68%] h-2 w-2 rounded-full bg-amber-300" />
+        <div className="absolute top-[34%] left-[26%] h-px w-[28%] rotate-12 bg-white/25" />
+        <div className="absolute right-2 bottom-2 rounded-md bg-black/50 px-1.5 py-0.5 text-[0.4rem] text-white/70">
+          Zone map
+        </div>
       </div>
-      <div className="relative mb-1.5 h-16 overflow-hidden rounded-md bg-white/[0.05]">
-        <div className="absolute inset-2 rounded border border-dashed border-white/10" />
-        <div className="absolute top-1/3 left-1/4 h-1.5 w-1.5 rounded-full bg-sky-300/80" />
-        <div className="absolute top-1/2 left-1/2 h-1.5 w-1.5 rounded-full bg-emerald-300/80" />
-        <div className="absolute right-1/4 bottom-1/4 h-1.5 w-1.5 rounded-full bg-amber-300/70" />
-        <div className="absolute top-[38%] left-[28%] h-px w-[28%] rotate-12 bg-white/25" />
+      <p className="shrink-0 px-2.5 pt-2 text-[0.42rem] font-medium uppercase tracking-[0.14em] text-white/35">
+        Riders
+      </p>
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden px-2.5 pt-1.5 pb-2.5">
+        <ListRow swatch="bg-sky-400/45" title="Aman · Bike" meta="3 stops · ETA 14m · Zone A" trailing={<Pill active>Busy</Pill>} />
+        <ListRow swatch="bg-emerald-400/45" title="Priya · Scooter" meta="2 stops · ETA 9m · Zone B" trailing={<Pill active>Busy</Pill>} />
+        <ListRow swatch="bg-white/15" title="Warehouse hub" meta="8 pending pickups" trailing={<span className="text-[0.4rem] text-white/45">Queue</span>} />
+        <ListRow swatch="bg-sky-400/30" title="Dev · Bike" meta="1 stop · ETA 6m · Zone C" trailing={<Pill active>Busy</Pill>} />
+        <ListRow swatch="bg-amber-300/35" title="Neha · Cycle" meta="4 stops · ETA 22m · Zone D" trailing={<Pill>Queued</Pill>} />
       </div>
-      <div className="space-y-1">
-        <Row title="Rider · Aman" meta="3 stops · ETA 14m" accent="bg-sky-400/40" />
-        <Row title="Rider · Priya" meta="2 stops · ETA 9m" accent="bg-emerald-400/40" />
-        <Row title="Hub · Warehouse" meta="8 pending pickups" accent="bg-white/15" />
-      </div>
-    </ScreenShell>
+    </Screen>
   )
 })
 
 const CustomerDatabase = memo(function CustomerDatabase() {
   return (
-    <ScreenShell pad="p-2.5" className="gap-1.5">
-      <div className="flex items-center justify-between">
-        <Bar className="w-[28%]" />
-        <Chip>1,248 customers</Chip>
-      </div>
-      <div className="flex gap-1">
-        <Bar className="h-6 flex-1 rounded-md bg-white/[0.05]" />
-        <span className="rounded-md bg-white/10 px-2 text-[0.42rem] leading-6 text-white/70">
-          Search
+    <Screen>
+      <StatusBar title="Customers" right={<Pill>1,248</Pill>} />
+      <div className="flex shrink-0 gap-1.5 px-2.5 pt-2.5">
+        <div className="flex h-7 flex-1 items-center rounded-lg bg-white/[0.06] px-2 text-[0.48rem] text-white/40">
+          Search name, phone…
+        </div>
+        <span className="flex h-7 items-center rounded-lg bg-white px-2.5 text-[0.48rem] font-semibold text-black">
+          Filter
         </span>
       </div>
-      <div className="space-y-1">
-        <Row title="Neha Sharma" meta="12 orders · VIP" accent="bg-violet-400/35" />
-        <Row title="Rahul Verma" meta="Last order 2d ago" accent="bg-white/12" />
-        <Row title="Ananya Iyer" meta="WhatsApp linked" accent="bg-emerald-400/30" />
-        <Row title="Kabir Singh" meta="New · today" accent="bg-sky-400/30" />
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden px-2.5 pt-2 pb-2.5">
+        <ListRow swatch="bg-violet-400/40" title="Neha Sharma" meta="12 orders · VIP · ₹18.4k LTV" trailing={<span className="text-[0.4rem] text-violet-200/90">VIP</span>} />
+        <ListRow swatch="bg-white/15" title="Rahul Verma" meta="Last order 2d ago · WhatsApp" trailing={<span className="text-[0.4rem] text-white/45">Active</span>} />
+        <ListRow swatch="bg-emerald-400/35" title="Ananya Iyer" meta="8 orders · repeat weekly" trailing={<span className="text-[0.4rem] text-emerald-200/90">Hot</span>} />
+        <ListRow swatch="bg-sky-400/35" title="Kabir Singh" meta="New · first order today" trailing={<span className="text-[0.4rem] text-sky-200/90">New</span>} />
+        <ListRow swatch="bg-white/12" title="Meera Joshi" meta="5 orders · prefers evening" trailing={<span className="text-[0.4rem] text-white/45">Active</span>} />
+        <ListRow swatch="bg-white/10" title="Arjun Patel" meta="Inactive · 21 days" trailing={<span className="text-[0.4rem] text-white/35">Cold</span>} />
       </div>
-    </ScreenShell>
+    </Screen>
   )
 })
 
 const Analytics = memo(function Analytics() {
+  const bars = [32, 48, 40, 62, 54, 78, 68, 88]
+  const line = [28, 42, 38, 55, 50, 70, 64, 82]
   return (
-    <ScreenShell pad="p-2.5" className="gap-1.5">
-      <div className="flex items-center justify-between">
-        <Bar className="w-[24%]" />
-        <div className="flex gap-1">
-          <Chip active>7D</Chip>
-          <Chip>30D</Chip>
+    <Screen>
+      <StatusBar
+        title="Analytics"
+        right={
+          <div className="flex gap-1">
+            <Pill active>7D</Pill>
+            <Pill>30D</Pill>
+          </div>
+        }
+      />
+      <div className="relative mx-2.5 mt-2.5 flex h-[38%] min-h-[7rem] shrink-0 flex-col overflow-hidden rounded-xl border border-white/[0.06] bg-[#141414] px-2 pt-2 pb-1.5">
+        <div className="mb-1 flex shrink-0 items-center justify-between">
+          <p className="text-[0.42rem] font-medium text-white/70">Orders · Revenue</p>
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1 text-[0.36rem] text-white/50">
+              <i className="inline-block h-1 w-2 rounded-sm bg-white/50" /> Orders
+            </span>
+            <span className="flex items-center gap-1 text-[0.36rem] text-emerald-300/80">
+              <i className="inline-block h-0.5 w-2 rounded-full bg-emerald-300" /> Revenue
+            </span>
+          </div>
+        </div>
+        <div className="relative min-h-0 flex-1">
+          {/* Grid lines */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 bottom-3 flex flex-col justify-between">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="border-t border-white/[0.06]" />
+            ))}
+          </div>
+          {/* Bars */}
+          <div className="absolute inset-x-0 bottom-3 top-1 flex items-end gap-1 px-0.5">
+            {bars.map((h, i) => (
+              <div key={i} className="flex flex-1 items-end justify-center">
+                <div
+                  className="w-[70%] rounded-t-sm bg-gradient-to-t from-white/10 to-white/45"
+                  style={{ height: `${h}%` }}
+                  aria-hidden
+                />
+              </div>
+            ))}
+          </div>
+          {/* Line chart overlay */}
+          <svg
+            className="pointer-events-none absolute inset-x-0 bottom-3 top-1"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden
+          >
+            <polyline
+              fill="none"
+              stroke="rgb(110 231 183)"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              points={line
+                .map((y, i) => `${(i / (line.length - 1)) * 100},${100 - y}`)
+                .join(' ')}
+            />
+            {line.map((y, i) => (
+              <circle
+                key={i}
+                cx={(i / (line.length - 1)) * 100}
+                cy={100 - y}
+                r="1.4"
+                fill="rgb(110 231 183)"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+          <div className="absolute inset-x-0 bottom-0 flex justify-between px-0.5 text-[0.32rem] text-white/35">
+            {['M', 'T', 'W', 'T', 'F', 'S', 'S', 'M'].map((d, i) => (
+              <span key={i} className="w-[12.5%] text-center">
+                {d}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
-      <div className="flex h-14 items-end gap-1 rounded-md bg-white/[0.03] px-2 pb-2 pt-3">
-        {[40, 55, 35, 70, 48, 82, 60].map((h, i) => (
-          <div
-            key={i}
-            className="flex-1 rounded-sm bg-white/20"
-            style={{ height: `${h}%` }}
-            aria-hidden="true"
-          />
+      <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-hidden p-2.5">
+        {[
+          ['Conversion', '4.8%', '+0.6%'],
+          ['Repeat rate', '38%', '+4%'],
+          ['AOV', '₹226', '+₹18'],
+          ['Deliveries', '1,204', '7d'],
+          ['New users', '84', 'Today'],
+          ['Revenue', '₹2.8L', '7d'],
+        ].map(([label, value, note]) => (
+          <div key={label} className="rounded-xl bg-white/[0.05] p-2">
+            <p className="text-[0.4rem] text-white/40">{label}</p>
+            <p className="text-[0.85rem] font-semibold tracking-tight text-white">{value}</p>
+            <p className="text-[0.38rem] text-emerald-300/80">{note}</p>
+          </div>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        <div className="rounded-md bg-white/[0.05] p-1.5">
-          <p className="text-[0.38rem] text-white/35">Conversion</p>
-          <p className="text-[0.7rem] font-medium text-white/85">4.8%</p>
-        </div>
-        <div className="rounded-md bg-white/[0.05] p-1.5">
-          <p className="text-[0.38rem] text-white/35">Repeat</p>
-          <p className="text-[0.7rem] font-medium text-white/85">38%</p>
-        </div>
-      </div>
-    </ScreenShell>
+    </Screen>
   )
 })
 
 const OrderTracking = memo(function OrderTracking() {
+  const steps = [
+    ['Ordered', '10:14 AM', true],
+    ['Packed at store', '10:28 AM', true],
+    ['Picked by Aman', '10:41 AM', true],
+    ['On the way', 'Now', true],
+    ['Delivered', 'ETA 12 min', false],
+  ]
   return (
-    <ScreenShell>
-      <div className="mb-1.5 flex items-center justify-between">
-        <Bar className="w-[30%]" />
-        <Chip active>#1842</Chip>
+    <Screen>
+      <StatusBar title="Track order" right={<Pill active>#1842</Pill>} />
+      <div className="mx-2.5 mt-2.5 shrink-0 rounded-xl bg-white/[0.05] p-2.5">
+        <p className="text-[0.4rem] uppercase tracking-[0.12em] text-white/40">Drop-off</p>
+        <p className="mt-0.5 text-[0.62rem] font-semibold text-white">Flat 4B, Green Park</p>
+        <p className="mt-0.5 text-[0.45rem] text-white/45">3 items · Paid via UPI</p>
       </div>
-      <div className="mb-2 space-y-1.5 border-l border-white/10 pl-2">
-        {[
-          ['Ordered', true],
-          ['Packed', true],
-          ['On the way', true],
-          ['Delivered', false],
-        ].map(([label, done]) => (
-          <div key={label} className="relative flex items-center gap-1.5">
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-hidden border-l border-white/10 px-2.5 py-3 ml-4">
+        {steps.map(([label, time, done]) => (
+          <div key={label} className="relative pl-3">
             <span
               className={cn(
-                'absolute -left-[0.7rem] h-1.5 w-1.5 rounded-full',
-                done ? 'bg-emerald-400/80' : 'bg-white/20',
+                'absolute -left-[0.28rem] top-1 h-2 w-2 rounded-full ring-2 ring-[#0e0e0e]',
+                done ? 'bg-emerald-400' : 'bg-white/25',
               )}
             />
-            <span className={cn('text-[0.48rem]', done ? 'text-white/80' : 'text-white/35')}>
+            <p className={cn('text-[0.58rem] font-medium', done ? 'text-white/90' : 'text-white/40')}>
               {label}
-            </span>
+            </p>
+            <p className="text-[0.42rem] text-white/40">{time}</p>
           </div>
         ))}
       </div>
-      <div className="mt-auto rounded-md bg-white/[0.06] p-1.5">
-        <p className="text-[0.4rem] text-white/40">ETA</p>
-        <p className="text-[0.65rem] font-medium text-white/85">12 min</p>
-        <p className="mt-0.5 text-[0.38rem] text-white/35">Rider · Aman · 0.8 km away</p>
+      <div className="shrink-0 border-t border-white/[0.06] bg-[#141414] px-2.5 py-2.5">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[0.4rem] uppercase tracking-[0.12em] text-white/40">ETA</p>
+            <p className="text-[1.05rem] font-semibold tracking-tight text-white">12 min</p>
+            <p className="text-[0.45rem] text-white/50">Rider Aman · 0.8 km away</p>
+          </div>
+          <span className="rounded-lg bg-white px-2.5 py-1.5 text-[0.45rem] font-bold text-black">
+            Call
+          </span>
+        </div>
       </div>
-    </ScreenShell>
+    </Screen>
   )
 })
 
 const Notifications = memo(function Notifications() {
   return (
-    <ScreenShell>
-      <div className="mb-1.5 flex items-center justify-between">
-        <Bar className="w-[36%]" />
-        <Chip active>3 new</Chip>
+    <Screen>
+      <StatusBar title="Notifications" right={<Pill active>5 new</Pill>} />
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden px-2.5 py-2.5">
+        <ListRow swatch="bg-emerald-400/45" title="Order ready for pickup" meta="#1842 · packing complete" trailing={<span className="text-[0.38rem] text-white/35">2m</span>} />
+        <ListRow swatch="bg-amber-300/45" title="Low stock alert" meta="Amul Milk 1L · only 4 left" trailing={<span className="text-[0.38rem] text-white/35">8m</span>} />
+        <ListRow swatch="bg-sky-400/45" title="New order placed" meta="Neha · ₹486 · UPI paid" trailing={<span className="text-[0.38rem] text-white/35">12m</span>} />
+        <ListRow swatch="bg-white/15" title="Delivery delayed" meta="Rider Aman · ETA +6 min" trailing={<span className="text-[0.38rem] text-white/35">18m</span>} />
+        <ListRow swatch="bg-emerald-400/30" title="Payment received" meta="UPI · ₹486 · #1842" trailing={<span className="text-[0.38rem] text-white/35">21m</span>} />
+        <ListRow swatch="bg-white/10" title="Refund processed" meta="#1831 · ₹120 credited" trailing={<span className="text-[0.38rem] text-white/35">1h</span>} />
       </div>
-      <div className="space-y-1">
-        <Row title="Order ready" meta="Packing complete · #1842" accent="bg-emerald-400/40" />
-        <Row title="Low stock" meta="Amul Milk 1L · 4 left" accent="bg-amber-300/40" />
-        <Row title="New order" meta="Customer · Neha" accent="bg-sky-400/40" />
-        <Row title="Delivery delayed" meta="Rider ETA +6m" accent="bg-white/12" />
+      <div className="shrink-0 border-t border-white/[0.08] bg-[#161616] px-2.5 py-2.5">
+        <p className="mb-1.5 text-center text-[0.4rem] font-medium uppercase tracking-[0.14em] text-white/45">
+          Channels
+        </p>
+        <div className="flex justify-center gap-1.5">
+          <span className="rounded-full bg-white px-2.5 py-1 text-[0.48rem] font-semibold text-black">
+            Push
+          </span>
+          <span className="rounded-full bg-sky-400/25 px-2.5 py-1 text-[0.48rem] font-semibold text-sky-100">
+            SMS
+          </span>
+          <span className="rounded-full bg-emerald-400/25 px-2.5 py-1 text-[0.48rem] font-semibold text-emerald-100">
+            WhatsApp
+          </span>
+        </div>
       </div>
-      <div className="mt-auto flex justify-center pt-1">
-        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[0.38rem] text-white/50">
-          Push · SMS · WhatsApp
-        </span>
-      </div>
-    </ScreenShell>
+    </Screen>
   )
 })
 
 const Inventory = memo(function Inventory() {
   return (
-    <ScreenShell pad="p-2.5" className="gap-1.5">
-      <div className="flex items-center justify-between">
-        <Bar className="w-[26%]" />
-        <Chip>Stock</Chip>
+    <Screen>
+      <StatusBar title="Inventory" right={<Pill>Stock</Pill>} />
+      <div className="grid shrink-0 grid-cols-3 gap-1.5 px-2.5 pt-2.5">
+        {[
+          ['86', 'SKUs'],
+          ['6', 'Low'],
+          ['2', 'Critical'],
+        ].map(([v, l]) => (
+          <div key={l} className="rounded-xl bg-white/[0.05] py-2 text-center">
+            <p className="text-[0.78rem] font-semibold text-white">{v}</p>
+            <p className="text-[0.38rem] text-white/40">{l}</p>
+          </div>
+        ))}
       </div>
-      <div className="space-y-1">
-        <Row title="Amul Milk 1L" meta="4 left · reorder" accent="bg-amber-300/40" />
-        <Row title="Bread · Whole wheat" meta="42 in stock" accent="bg-emerald-400/35" />
-        <Row title="Eggs · Pack of 12" meta="18 in stock" accent="bg-emerald-400/35" />
-        <Row title="Basmati Rice 5kg" meta="2 left · critical" accent="bg-rose-400/40" />
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden px-2.5 pt-2 pb-2.5">
+        <ListRow swatch="bg-amber-300/45" title="Amul Milk 1L" meta="4 left · reorder suggested" trailing={<span className="text-[0.4rem] text-amber-200">Low</span>} />
+        <ListRow swatch="bg-emerald-400/40" title="Whole wheat bread" meta="42 in stock" trailing={<span className="text-[0.4rem] text-emerald-200">OK</span>} />
+        <ListRow swatch="bg-emerald-400/40" title="Eggs · Pack of 12" meta="18 in stock" trailing={<span className="text-[0.4rem] text-emerald-200">OK</span>} />
+        <ListRow swatch="bg-rose-400/45" title="Basmati Rice 5kg" meta="2 left · critical" trailing={<span className="text-[0.4rem] text-rose-200">Crit</span>} />
+        <ListRow swatch="bg-white/12" title="Cooking Oil 1L" meta="26 in stock" trailing={<span className="text-[0.4rem] text-white/45">OK</span>} />
+        <ListRow swatch="bg-white/12" title="Sugar 1kg" meta="61 in stock" trailing={<span className="text-[0.4rem] text-white/45">OK</span>} />
       </div>
-      <div className="mt-auto grid grid-cols-2 gap-1">
-        <div className="rounded-md bg-white/[0.05] p-1.5 text-center">
-          <p className="text-[0.55rem] font-medium text-white/80">86</p>
-          <p className="text-[0.35rem] text-white/35">SKUs</p>
-        </div>
-        <div className="rounded-md bg-white/[0.05] p-1.5 text-center">
-          <p className="text-[0.55rem] font-medium text-amber-200/80">6</p>
-          <p className="text-[0.35rem] text-white/35">Low stock</p>
-        </div>
-      </div>
-    </ScreenShell>
+    </Screen>
   )
 })
 
@@ -283,10 +472,6 @@ const UI_BY_VARIANT = {
   'inventory-visibility': Inventory,
 }
 
-/**
- * Feature / hero screen content. Pure CSS — cheap to paint, no assets.
- * `variant` matches feature ids (or hero aliases).
- */
 export const DeviceUI = memo(function DeviceUI({ variant = 'customer-app', className = '' }) {
   const Comp = UI_BY_VARIANT[variant] || CustomerApp
   return (

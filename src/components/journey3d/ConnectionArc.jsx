@@ -1,8 +1,10 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { arcCurveSegments, arcRadialSegments } from '../../utils/perf'
 
 /**
  * Elegant curved (non-straight) glowing link from the sphere core to a bubble.
+ * Tube tessellation dials down on low-end — same thickness, same look.
  */
 export default function ConnectionArc({ to, materialRef }) {
   const geometry = useMemo(() => {
@@ -16,8 +18,10 @@ export default function ConnectionArc({ to, materialRef }) {
       false,
       'centripetal',
     )
-    return new THREE.TubeGeometry(curve, 28, 0.01, 6, false)
+    return new THREE.TubeGeometry(curve, arcCurveSegments, 0.01, arcRadialSegments, false)
   }, [to])
+
+  useEffect(() => () => geometry.dispose(), [geometry])
 
   return (
     <mesh geometry={geometry}>

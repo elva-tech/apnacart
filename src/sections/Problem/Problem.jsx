@@ -136,32 +136,6 @@ export default function Problem() {
 
       resetScene()
 
-      // Mobile: the cards are a readable stacked list, so skip the
-      // chaos→order morph (it faded cards out and collapsed the space).
-      if (mobileMq.matches && !prefersReduced) {
-        gsap.set(chaos, { autoAlpha: 0, y: 16, scale: 1, rotation: 0 })
-        gsap.set(after, { autoAlpha: 0, y: 14, scale: 1 })
-        gsap.set(bridges, { autoAlpha: 0 })
-
-        gsap
-          .timeline({
-            scrollTrigger: { trigger: section, start: 'top 80%', once: true },
-          })
-          .to(headlineRef.current, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power2.out' })
-          .to(
-            chaos,
-            { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.05, ease: 'power2.out' },
-            '-=0.3',
-          )
-          .to(
-            after,
-            { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.05, ease: 'power2.out' },
-            '-=0.2',
-          )
-
-        return
-      }
-
       if (prefersReduced) {
         gsap.set(headlineRef.current, { autoAlpha: 1, y: 0 })
         chaos.forEach((el, i) => {
@@ -178,6 +152,8 @@ export default function Problem() {
         return
       }
 
+      // Same cinematic sequence on all viewports (mobile used to get a short fade-only cut).
+      const isMobileLayout = mobileMq.matches
       const tl = gsap.timeline({
         paused: true,
         defaults: { ease: 'power3.out' },
@@ -196,18 +172,16 @@ export default function Problem() {
           },
           '-=0.35',
         )
-        // Hold — enough time to read every chaos card
-        .to({}, { duration: 2.8 })
-        // Cards straighten and recede but stay put — fading them out left
-        // the whole left column as dead empty space.
+        .to({}, { duration: isMobileLayout ? 1.6 : 2.8 })
         .to(
           chaos,
           {
             rotation: 0,
             x: 0,
             y: 0,
-            autoAlpha: 0.3,
-            scale: 0.96,
+            // Keep stacked cards readable on mobile; desktop still softens them.
+            autoAlpha: isMobileLayout ? 1 : 0.3,
+            scale: isMobileLayout ? 1 : 0.96,
             duration: 1.6,
             stagger: 0.12,
             ease: 'power2.inOut',

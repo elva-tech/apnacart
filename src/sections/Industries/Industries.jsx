@@ -1,10 +1,13 @@
-import { lazy, Suspense, useRef } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { gsap, useGSAP } from '../../components/gsapConfig'
 import { INDUSTRIES, PHASES } from './industriesData'
 
 const PortalScene = lazy(() => import('../../components/portal3d/PortalScene'))
 
 const SCENE_SPAN = (PHASES.worldEnd - PHASES.worldStart) / INDUSTRIES.length
+
+/** Keep WebGL alive a hair past dollyEnd so the fade handoff stays smooth. */
+const PORTAL_LIVE_UNTIL = PHASES.dollyEnd + 0.02
 
 /**
  * Section 7 — cinematic portal.
@@ -23,6 +26,9 @@ export default function Industries() {
   const closingRef = useRef(null)
   const layerRefs = useRef([])
   const progressRef = useRef(0)
+  const invalidatePortalRef = useRef(null)
+  const portalLiveRef = useRef(true)
+  const [portalLive, setPortalLive] = useState(true)
 
   useGSAP(
     () => {
@@ -50,6 +56,12 @@ export default function Industries() {
           scrub: 0.6,
           onUpdate: (self) => {
             progressRef.current = self.progress
+            invalidatePortalRef.current?.()
+            const live = self.progress < PORTAL_LIVE_UNTIL
+            if (live !== portalLiveRef.current) {
+              portalLiveRef.current = live
+              setPortalLive(live)
+            }
           },
         },
       })
@@ -151,7 +163,12 @@ export default function Industries() {
             chunk only loads when the user nears Section 7) */}
         <div ref={canvasWrapRef} className="absolute inset-0">
           <Suspense fallback={null}>
-            <PortalScene progressRef={progressRef} className="h-full w-full" />
+            <PortalScene
+              progressRef={progressRef}
+              invalidateRef={invalidatePortalRef}
+              portalLive={portalLive}
+              className="h-full w-full"
+            />
           </Suspense>
         </div>
 
@@ -238,6 +255,13 @@ function IndustryScene({ industry, index, layerRef }) {
       {/* App chrome */}
       <header className="relative flex shrink-0 items-center justify-between border-b border-white/[0.07] px-6 py-4 sm:px-10 lg:px-14">
         <div className="flex items-center gap-3">
+          <img
+            src="/apnacart-logo.png"
+            alt=""
+            width={36}
+            height={36}
+            className="h-9 w-9 rounded-md bg-white object-contain p-0.5"
+          />
           <span className="font-sans text-[0.95rem] font-medium tracking-[-0.02em] text-[#f8f8f8]">
             ApnaCart
           </span>

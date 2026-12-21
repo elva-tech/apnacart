@@ -5,43 +5,43 @@ import { gsap, useGSAP } from '../../components/gsapConfig'
 const FAQS = [
   {
     q: 'How is ApnaCart priced?',
-    a: 'ApnaCart uses simple subscription pricing based on your store size and order volume — no hidden fees and no per-order commissions. You get a detailed quote during your demo.',
+    a: 'ApnaCart follows a simple and transparent pricing model with a one-time setup fee and a small fee per order. Contact us for pricing based on your business requirements and scale.',
   },
   {
     q: 'What does implementation involve?',
-    a: 'Our team sets up your store, imports your catalog, and configures payments and delivery zones for you. Most stores are fully implemented without writing a single line of code.',
+    a: 'We handle the complete setup, including store configuration, product/catalog setup, branding, delivery settings, payment integration, and deployment. Our team works with you to get everything ready for launch.',
   },
   {
     q: 'What kind of support do you provide?',
-    a: 'You get dedicated onboarding support followed by ongoing assistance via phone, WhatsApp, and email — with priority response for operational issues.',
+    a: 'We provide ongoing technical support to help you manage and operate your platform smoothly. Support includes issue resolution, system assistance, updates, and guidance whenever required.',
   },
   {
     q: 'Can ApnaCart be customized for my business?',
-    a: 'Yes. Catalog structure, pricing rules, delivery zones, branding, and workflows are all configurable to match how your store already operates.',
+    a: 'Yes. ApnaCart can be customized based on your business requirements, including branding, features, workflows, delivery operations, and integrations.',
   },
   {
     q: 'Do you train our staff?',
-    a: 'Yes. Every plan includes hands-on training for your team, plus simple guides they can refer back to — most staff are comfortable within a day.',
+    a: 'Yes. We provide basic training and guidance to help your team understand the admin panel, order management, products, customers, and other key features.',
   },
   {
     q: 'Is there a mobile app?',
-    a: 'Yes. Your customers order through a mobile-friendly storefront, and your team manages orders, inventory, and deliveries from a dedicated app.',
+    a: 'Yes. ApnaCart supports a mobile-first shopping experience, and mobile applications can be provided based on your business requirements.',
   },
   {
     q: 'How does delivery tracking work?',
-    a: 'Every order gets live status updates from packing to doorstep. You see all active deliveries on one screen, and customers receive real-time tracking automatically.',
+    a: 'Customers can track their order status from placement to delivery. Depending on the delivery setup, real-time delivery tracking and delivery-partner integration can also be enabled.',
   },
   {
     q: 'Who owns my business data?',
-    a: 'You do — always. Your customer, order, and sales data belongs to your business, and you can export it at any time.',
+    a: 'You own your business data. ApnaCart provides the technology platform to manage your operations, while your customer, product, order, and business data remains yours.',
   },
   {
     q: 'How quickly can I go live?',
-    a: 'Most stores go live within a few days of onboarding. Setup, catalog import, and training are handled in parallel so launch is fast.',
+    a: 'The timeline depends on your requirements, catalog size, integrations, and customization. For a standard setup, we can typically get your platform ready for launch within a few days to a couple of weeks.',
   },
   {
     q: 'Will ApnaCart scale as I grow?',
-    a: 'Yes. The same platform runs single neighbourhood stores and multi-branch supermarket chains — you add locations and volume without switching systems.',
+    a: 'Yes. ApnaCart is designed to support businesses as they grow—from a local store to multiple stores, larger product catalogs, more orders, delivery partners, and additional business locations.',
   },
 ]
 

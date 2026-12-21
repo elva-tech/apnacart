@@ -3,13 +3,23 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { gsap, ScrollTrigger, useGSAP } from '../gsapConfig'
 import useVisibleFrameloop from '../../hooks/useVisibleFrameloop'
-import { canvasDpr, canvasGl } from '../../utils/perf'
+import { canvasDpr, canvasGl, layoutBucket } from '../../utils/perf'
 import OrderingPillar from './OrderingPillar'
 import OperationsPillar from './OperationsPillar'
 import DeliveryPillar from './DeliveryPillar'
 
-function getLayout(width) {
-  if (width < 1024) {
+function getLayout(bucket) {
+  // iPad / small laptop: desktop scene mounts at ≥1024 but wide ±2.75 spacing
+  // clips the side pillars — pull in + camera back so all three read cleanly.
+  if (bucket === 'laptop') {
+    return {
+      operations: { position: [0, -0.55, 0.12], scale: 1.05 },
+      ordering: { position: [-1.9, -0.75, 0], scale: 0.9 },
+      delivery: { position: [1.9, -0.7, 0], scale: 0.92 },
+      camera: [0, 0.4, 9.4],
+    }
+  }
+  if (bucket !== 'desktop') {
     return {
       operations: { position: [0, 0.1, 0], scale: 0.78 },
       ordering: { position: [-1.55, -0.65, 0.08], scale: 0.64 },
@@ -26,39 +36,34 @@ function getLayout(width) {
   }
 }
 
+/** Fast opacity updates using materials cached on the cloned pillar root. */
 function setOpacity(obj, value) {
-  obj.traverse((child) => {
-    if (!child.isMesh || !child.material) return
-    const mats = Array.isArray(child.material) ? child.material : [child.material]
-    mats.forEach((m) => {
-      m.transparent = true
-      m.opacity = value
-      m.depthWrite = value > 0.92
+  let mats = obj.userData?.fadeMats
+  if (!mats) {
+    // Fallback: walk once and cache (covers group → primitive nesting)
+    mats = []
+    obj.traverse((child) => {
+      if (child.userData?.fadeMats) {
+        child.userData.fadeMats.forEach((m) => {
+          if (!mats.includes(m)) mats.push(m)
+        })
+        return
+      }
+      if (!child.isMesh || !child.material) return
+      const list = Array.isArray(child.material) ? child.material : [child.material]
+      list.forEach((m) => {
+        if (m && !mats.includes(m)) mats.push(m)
+      })
     })
-  })
-}
-
-function CameraRig({ mouse, targetPos }) {
-  const { camera } = useThree()
-  const base = useRef(new THREE.Vector3(...targetPos))
-  const look = useRef(new THREE.Vector3(0, 0.55, 0))
-
-  useEffect(() => {
-    base.current.set(targetPos[0], targetPos[1], targetPos[2])
-  }, [targetPos])
-
-  useFrame(() => {
-    const mx = mouse.current.x
-    const my = mouse.current.y
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, base.current.x + mx * 0.55, 0.06)
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, base.current.y + my * 0.22, 0.06)
-    camera.position.z = THREE.MathUtils.lerp(camera.position.z, base.current.z, 0.06)
-    look.current.x = THREE.MathUtils.lerp(look.current.x, mx * 0.35, 0.06)
-    look.current.y = THREE.MathUtils.lerp(look.current.y, 0.55 + my * 0.12, 0.06)
-    camera.lookAt(look.current.x, look.current.y, 0)
-  })
-
-  return null
+    obj.userData.fadeMats = mats
+  }
+  const depthWrite = value > 0.92
+  for (let i = 0; i < mats.length; i++) {
+    const m = mats[i]
+    m.transparent = true
+    m.opacity = value
+    m.depthWrite = depthWrite
+  }
 }
 
 function Ground() {
@@ -87,19 +92,66 @@ function Ground() {
   )
 }
 
+/**
+ * Single useFrame for camera parallax + pillar lean — avoids two R3F
+ * subscriptions fighting the same tick.
+ */
+function EcosystemMotion({ mouse, targetPos, pillarRefs }) {
+  const { camera } = useThree()
+  const base = useRef(new THREE.Vector3(...targetPos))
+  const look = useRef(new THREE.Vector3(0, 0.55, 0))
+
+  useEffect(() => {
+    base.current.set(targetPos[0], targetPos[1], targetPos[2])
+  }, [targetPos])
+
+  useFrame(() => {
+    const mx = mouse.current.x
+    const my = mouse.current.y
+
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, base.current.x + mx * 0.55, 0.06)
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, base.current.y + my * 0.22, 0.06)
+    camera.position.z = THREE.MathUtils.lerp(camera.position.z, base.current.z, 0.06)
+    look.current.x = THREE.MathUtils.lerp(look.current.x, mx * 0.35, 0.06)
+    look.current.y = THREE.MathUtils.lerp(look.current.y, 0.55 + my * 0.12, 0.06)
+    camera.lookAt(look.current.x, look.current.y, 0)
+
+    const refs = pillarRefs.current
+    for (let i = 0; i < refs.length; i++) {
+      const g = refs[i]
+      if (!g) continue
+      const bias = i === 0 ? -0.08 : i === 2 ? 0.08 : 0
+      g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, mx * 0.12 + bias, 0.05)
+      g.rotation.x = THREE.MathUtils.lerp(g.rotation.x, -my * 0.06, 0.05)
+    }
+  })
+
+  return null
+}
+
 function Ecosystem({ sectionEl, layout }) {
   const orderingRef = useRef(null)
   const operationsRef = useRef(null)
   const deliveryRef = useRef(null)
+  const pillarRefs = useRef([null, null, null])
   const mouse = useRef({ x: 0, y: 0 })
   const floats = useRef([])
+  const sectionInView = useRef(true)
   const [ready, setReady] = useState(false)
+
+  // Keep a stable array for the merged useFrame without reallocating
+  pillarRefs.current[0] = orderingRef.current
+  pillarRefs.current[1] = operationsRef.current
+  pillarRefs.current[2] = deliveryRef.current
 
   // Refs attach asynchronously in R3F — don't depend on frameloop for this
   useEffect(() => {
     let id = 0
     const tick = () => {
       if (orderingRef.current && operationsRef.current && deliveryRef.current) {
+        pillarRefs.current[0] = orderingRef.current
+        pillarRefs.current[1] = operationsRef.current
+        pillarRefs.current[2] = deliveryRef.current
         setReady(true)
         return
       }
@@ -127,19 +179,6 @@ function Ecosystem({ sectionEl, layout }) {
       sectionEl.removeEventListener('pointerleave', onLeave)
     }
   }, [sectionEl])
-
-  // Subtle cursor lean on each pillar
-  useFrame(() => {
-    const mx = mouse.current.x
-    const my = mouse.current.y
-    ;[orderingRef, operationsRef, deliveryRef].forEach((r, i) => {
-      const g = r.current
-      if (!g) return
-      const bias = i === 0 ? -0.08 : i === 2 ? 0.08 : 0
-      g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, mx * 0.12 + bias, 0.05)
-      g.rotation.x = THREE.MathUtils.lerp(g.rotation.x, -my * 0.06, 0.05)
-    })
-  })
 
   useGSAP(
     () => {
@@ -189,67 +228,79 @@ function Ecosystem({ sectionEl, layout }) {
             delay: 0.65,
           }),
         ]
+        // Honour current viewport gate immediately (don't float offscreen)
+        if (!sectionInView.current) {
+          floats.current.forEach((t) => t.pause())
+        }
       }
+
+      let introTl = null
 
       if (prefersReduced) {
         setOpacity(operations, 1)
         setOpacity(ordering, 1)
         setOpacity(delivery, 1)
         startFloat()
-        return
+      } else {
+        operations.position.y = L.operations.position[1] - 0.85
+        ordering.position.y = L.ordering.position[1] - 1.0
+        delivery.position.y = L.delivery.position[1] - 1.0
+        setOpacity(operations, 0)
+        setOpacity(ordering, 0)
+        setOpacity(delivery, 0)
+
+        const proxy = { operations: 0, ordering: 0, delivery: 0 }
+        introTl = gsap.timeline({
+          defaults: { ease: 'power3.out' },
+          scrollTrigger: {
+            trigger: sectionEl,
+            start: 'top 88%',
+            once: true,
+          },
+          onComplete: startFloat,
+        })
+
+        introTl.to(
+          proxy,
+          { operations: 1, duration: 1.15, onUpdate: () => setOpacity(operations, proxy.operations) },
+          0,
+        )
+        introTl.to(operations.position, { y: L.operations.position[1], duration: 1.3 }, 0)
+        introTl.to(
+          proxy,
+          { ordering: 1, duration: 1, onUpdate: () => setOpacity(ordering, proxy.ordering) },
+          tOrdering,
+        )
+        introTl.to(ordering.position, { y: L.ordering.position[1], duration: 1.25 }, tOrdering)
+        introTl.to(
+          proxy,
+          { delivery: 1, duration: 1, onUpdate: () => setOpacity(delivery, proxy.delivery) },
+          tDelivery,
+        )
+        introTl.to(delivery.position, { y: L.delivery.position[1], duration: 1.25 }, tDelivery)
       }
-
-      operations.position.y = L.operations.position[1] - 0.85
-      ordering.position.y = L.ordering.position[1] - 1.0
-      delivery.position.y = L.delivery.position[1] - 1.0
-      setOpacity(operations, 0)
-      setOpacity(ordering, 0)
-      setOpacity(delivery, 0)
-
-      const proxy = { operations: 0, ordering: 0, delivery: 0 }
-      const tl = gsap.timeline({
-        defaults: { ease: 'power3.out' },
-        scrollTrigger: {
-          trigger: sectionEl,
-          start: 'top 88%',
-          once: true,
-        },
-        onComplete: startFloat,
-      })
-
-      tl.to(
-        proxy,
-        { operations: 1, duration: 1.15, onUpdate: () => setOpacity(operations, proxy.operations) },
-        0,
-      )
-      tl.to(operations.position, { y: L.operations.position[1], duration: 1.3 }, 0)
-      tl.to(
-        proxy,
-        { ordering: 1, duration: 1, onUpdate: () => setOpacity(ordering, proxy.ordering) },
-        tOrdering,
-      )
-      tl.to(ordering.position, { y: L.ordering.position[1], duration: 1.25 }, tOrdering)
-      tl.to(
-        proxy,
-        { delivery: 1, duration: 1, onUpdate: () => setOpacity(delivery, proxy.delivery) },
-        tDelivery,
-      )
-      tl.to(delivery.position, { y: L.delivery.position[1], duration: 1.25 }, tDelivery)
 
       const floatGate = ScrollTrigger.create({
         trigger: sectionEl,
         start: 'top bottom',
         end: 'bottom top',
         onToggle: (self) => {
+          sectionInView.current = self.isActive
           floats.current.forEach((t) => (self.isActive ? t.resume() : t.pause()))
         },
+        onRefresh: (self) => {
+          sectionInView.current = self.isActive
+        },
       })
+      sectionInView.current = floatGate.isActive
 
       let raf = requestAnimationFrame(() => {
         ScrollTrigger.refresh()
-        const st = tl.scrollTrigger
-        if (st && sectionEl.getBoundingClientRect().top < window.innerHeight * 0.9) {
-          tl.play(0)
+        if (introTl) {
+          const st = introTl.scrollTrigger
+          if (st && sectionEl.getBoundingClientRect().top < window.innerHeight * 0.9) {
+            introTl.play(0)
+          }
         }
       })
 
@@ -258,8 +309,10 @@ function Ecosystem({ sectionEl, layout }) {
         floats.current.forEach((t) => t.kill())
         floats.current = []
         floatGate.kill()
-        tl.scrollTrigger?.kill()
-        tl.kill()
+        if (introTl) {
+          introTl.scrollTrigger?.kill()
+          introTl.kill()
+        }
       }
     },
     { dependencies: [sectionEl, layout, ready], revertOnUpdate: true },
@@ -267,7 +320,7 @@ function Ecosystem({ sectionEl, layout }) {
 
   return (
     <>
-      <CameraRig mouse={mouse} targetPos={layout.camera} />
+      <EcosystemMotion mouse={mouse} targetPos={layout.camera} pillarRefs={pillarRefs} />
       <Ground />
       <OperationsPillar groupRef={operationsRef} scale={layout.operations.scale} />
       <OrderingPillar groupRef={orderingRef} scale={layout.ordering.scale} />
@@ -277,17 +330,20 @@ function Ecosystem({ sectionEl, layout }) {
 }
 
 export default function PillarScene({ sectionEl, className = '' }) {
-  const [width, setWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1280,
+  const [bucket, setBucket] = useState(() =>
+    layoutBucket(typeof window !== 'undefined' ? window.innerWidth : 1280),
   )
 
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth)
+    const onResize = () => {
+      const next = layoutBucket(window.innerWidth)
+      setBucket((prev) => (prev === next ? prev : next))
+    }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  const layout = useMemo(() => getLayout(width), [width])
+  const layout = useMemo(() => getLayout(bucket), [bucket])
   const [wrapRef, frameloop] = useVisibleFrameloop('220px 0px')
 
   return (

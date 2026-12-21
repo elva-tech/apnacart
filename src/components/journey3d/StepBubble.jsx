@@ -16,8 +16,26 @@ const ringGeometry = new THREE.TorusGeometry(
 )
 
 /**
+ * One shared body material — bubble focus only animates scale/ring/arc opacity,
+ * never body opacity, so sharing is visually identical and cuts 3× physical mats.
+ */
+const bodyMaterial = new THREE.MeshPhysicalMaterial({
+  color: '#f2f6fb',
+  transmission: 0,
+  roughness: 0.15,
+  metalness: 0,
+  clearcoat: 1,
+  clearcoatRoughness: 0.1,
+  transparent: true,
+  opacity: 0.16,
+  envMapIntensity: 0.9,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+})
+
+/**
  * Small procedural glass bubble — clearcoat only (no transmission).
- * Geometry is module-shared to avoid duplicating buffers per step.
+ * Geometry + body material are module-shared to avoid duplicating GPU state.
  */
 export default function StepBubble({ step, groupRef, ringRef, bodyRef, labelRef, onSelect }) {
   const handleClick = (e) => {
@@ -44,21 +62,7 @@ export default function StepBubble({ step, groupRef, ringRef, bodyRef, labelRef,
       onPointerOver={handleOver}
       onPointerOut={handleOut}
     >
-      <mesh ref={bodyRef} geometry={bodyGeometry}>
-        <meshPhysicalMaterial
-          color="#f2f6fb"
-          transmission={0}
-          roughness={0.15}
-          metalness={0}
-          clearcoat={1}
-          clearcoatRoughness={0.1}
-          transparent
-          opacity={0.16}
-          envMapIntensity={0.9}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      <mesh ref={bodyRef} geometry={bodyGeometry} material={bodyMaterial} />
 
       <mesh ref={ringRef} geometry={ringGeometry} rotation={[Math.PI / 2, 0, 0]}>
         <meshBasicMaterial color="#f4f8ff" transparent opacity={0.3} depthWrite={false} />

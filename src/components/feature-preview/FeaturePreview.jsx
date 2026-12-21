@@ -20,7 +20,7 @@ export const PreviewScreen = memo(function PreviewScreen({
           className="block h-full w-full object-cover object-top"
         />
       ) : (
-        <div className="h-full w-full origin-top scale-[1.05] sm:scale-100 [&_*]:leading-tight">
+        <div className="h-full w-full overflow-hidden [&_*]:leading-tight">
           <DeviceUI variant={variant} />
         </div>
       )}

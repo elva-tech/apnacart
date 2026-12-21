@@ -1,7 +1,13 @@
-import { useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { gsap, useGSAP } from '../../components/gsapConfig'
+import DemoModal from '../../components/DemoModal'
 import ProductShowcase from './ProductShowcase'
 
+/**
+ * Hero intro — measures once (reads batched, then writes), then animates
+ * with transforms only (x/y/scale/rotate). Never animates left/top, which
+ * forced GSAP to call getComputedStyle every tick (~50ms reflow in traces).
+ */
 export default function Hero() {
   const sectionRef = useRef(null)
   const bgRef = useRef(null)
@@ -9,6 +15,8 @@ export default function Hero() {
   const subheadlineRef = useRef(null)
   const actionsRef = useRef(null)
   const showcaseWrapRef = useRef(null)
+  const [demoOpen, setDemoOpen] = useState(false)
+  const closeDemo = useCallback(() => setDemoOpen(false), [])
 
   useGSAP(
     () => {
@@ -18,46 +26,43 @@ export default function Hero() {
 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const isMobile = window.matchMedia('(max-width: 1023px), (pointer: coarse)').matches
-      const copyEls = [headlineRef.current, subheadlineRef.current, actionsRef.current]
+      const fadeEls = [bgRef.current, subheadlineRef.current, actionsRef.current]
       const spinners = Array.from(showcaseWrap.querySelectorAll('[data-spin-in]'))
 
-      gsap.set([bgRef.current, ...copyEls], { autoAlpha: 0 })
-      gsap.set(headlineRef.current, { y: 36 })
+      gsap.set(fadeEls, { autoAlpha: 0 })
+      gsap.set(headlineRef.current, { y: 20 })
       gsap.set(subheadlineRef.current, { y: 24 })
       gsap.set(actionsRef.current, { y: 20 })
       gsap.set(showcaseWrap, { autoAlpha: 1 })
 
-      if (prefersReduced) {
-        gsap.set([bgRef.current, ...copyEls], { autoAlpha: 1, y: 0 })
+      if (prefersReduced || window.scrollY > 40) {
+        gsap.set(fadeEls, { autoAlpha: 1, y: 0 })
+        gsap.set(headlineRef.current, { y: 0 })
         gsap.set(spinners, { autoAlpha: 1, clearProps: 'transform' })
         return
       }
 
-      // Already scrolled away (e.g. refresh mid-page) — skip fixed overlay intro
-      if (window.scrollY > 40) {
-        gsap.set([bgRef.current, ...copyEls], { autoAlpha: 1, y: 0 })
-        gsap.set(spinners, { autoAlpha: 1, clearProps: 'transform' })
-        return
-      }
-
-      // Rest at final layout, measure resting slots, then hoist into a
-      // body-level overlay. (position:fixed inside the showcase is trapped
-      // by perspective/transform and only covers the right column.)
-      gsap.set(spinners, {
-        x: 0,
-        y: 0,
-        z: 0,
-        scale: 1,
-        rotateY: 0,
-        rotateX: 0,
-        autoAlpha: 0,
-      })
-
+      // --- READ phase (no DOM writes) ---
       const finals = spinners.map((el) => {
         const slot = el.parentElement
         const r = el.getBoundingClientRect()
-        if (slot) gsap.set(slot, { width: r.width, height: r.height })
-        return { el, slot, r }
+        return {
+          el,
+          slot,
+          w: r.width,
+          h: r.height,
+          endX: 0,
+          endY: 0,
+        }
+      })
+
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const fill = Math.min(vw * (isMobile ? 0.86 : 0.72), vh * (isMobile ? 0.55 : 0.62))
+
+      // --- WRITE phase ---
+      finals.forEach(({ slot, w, h }) => {
+        if (slot) gsap.set(slot, { width: w, height: h })
       })
 
       const overlay = document.createElement('div')
@@ -66,28 +71,17 @@ export default function Hero() {
         'position:fixed;inset:0;z-index:80;pointer-events:none;perspective:1400px;overflow:hidden;'
       document.body.appendChild(overlay)
 
-      const vw = window.innerWidth
-      const vh = window.innerHeight
-      const fill = Math.min(vw * (isMobile ? 0.86 : 0.72), vh * (isMobile ? 0.55 : 0.62))
-
-      const startScales = finals.map(({ r }) =>
-        Math.min(isMobile ? 3.6 : 5, fill / Math.max(r.width, 1)),
-      )
-
-      finals.forEach(({ el, r }) => {
+      finals.forEach(({ el, w }) => {
         overlay.appendChild(el)
-        // Do NOT set rotateY:360 here — browsers normalize it to 0 in the
-        // matrix, so a later tween to 0 skips the spin on first paint.
         gsap.set(el, {
           position: 'absolute',
-          left: vw / 2,
-          top: vh / 2,
+          left: 0,
+          top: 0,
+          x: vw / 2,
+          y: vh / 2,
           xPercent: -50,
           yPercent: -50,
-          x: 0,
-          y: 0,
-          z: 0,
-          width: r.width,
+          width: w,
           scale: 1,
           rotateY: 0,
           rotateX: 0,
@@ -99,17 +93,27 @@ export default function Hero() {
       })
 
       const intro = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true })
-
       let introDone = false
+
+      const cacheSlotCenters = () => {
+        finals.forEach((f) => {
+          if (!f.slot) return
+          const s = f.slot.getBoundingClientRect()
+          f.endX = s.left + s.width / 2
+          f.endY = s.top + s.height / 2
+        })
+      }
+
       const teardownIntro = () => {
         if (introDone) return
         introDone = true
         intro.kill()
 
-        // Seamless handoff: keep visual position when moving nodes back into slots
-        // so the rest pose never snaps.
-        const handoffs = finals.map(({ el, slot }) => {
-          const from = el.getBoundingClientRect()
+        // READ all overlay positions
+        const froms = finals.map(({ el }) => el.getBoundingClientRect())
+
+        // WRITE: move nodes back
+        finals.forEach(({ el, slot }) => {
           if (slot && el.parentElement !== slot) slot.appendChild(el)
           gsap.set(el, {
             clearProps:
@@ -121,16 +125,18 @@ export default function Hero() {
             scale: 1,
             autoAlpha: 1,
           })
-          const to = el.getBoundingClientRect()
-          const dx = from.left + from.width / 2 - (to.left + to.width / 2)
-          const dy = from.top + from.height / 2 - (to.top + to.height / 2)
-          return { el, slot, dx, dy }
         })
 
+        // READ all resting positions (one layout pass)
+        const tos = finals.map(({ el }) => el.getBoundingClientRect())
         overlay.remove()
 
-        handoffs.forEach(({ el, slot, dx, dy }) => {
+        finals.forEach(({ el, slot }, i) => {
           if (slot) gsap.set(slot, { clearProps: 'width,height' })
+          const from = froms[i]
+          const to = tos[i]
+          const dx = from.left + from.width / 2 - (to.left + to.width / 2)
+          const dy = from.top + from.height / 2 - (to.top + to.height / 2)
           if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
             el.style.willChange = 'auto'
             return
@@ -152,46 +158,38 @@ export default function Hero() {
         })
       }
 
-      // Abort fixed overlay if user scrolls away mid-intro
       const abortOnScroll = () => {
         if (introDone || window.scrollY <= 24) return
-        gsap.set([bgRef.current, ...copyEls], { autoAlpha: 1, y: 0 })
+        gsap.set(fadeEls, { autoAlpha: 1, y: 0 })
+        gsap.set(headlineRef.current, { y: 0 })
         teardownIntro()
       }
       window.addEventListener('scroll', abortOnScroll, { passive: true })
 
       intro.to(bgRef.current, { autoAlpha: 1, duration: 0.55 })
 
-      // Fullscreen 3D spin → soft decelerate into live slot centers
-      // fromTo keeps a real 360° delta in GSAP's cache (set→0 was a no-op).
       ;['laptop', 'phone', 'tablet'].forEach((key, i) => {
         const item = finals.find(({ el }) => el.getAttribute('data-spin') === key)
         if (!item) return
-        const { el, slot } = item
-        const idx = finals.indexOf(item)
         const start = i === 0 ? 0.12 : 0.12 + i * (isMobile ? 0.2 : 0.24)
         const tilt = isMobile ? 10 : 18
+        const startScale = Math.min(isMobile ? 3.6 : 5, fill / Math.max(item.w, 1))
 
+        // Transform-only targets — endX/endY filled in right before play()
         intro.fromTo(
-          el,
+          item.el,
           {
             autoAlpha: 0,
-            left: vw / 2,
-            top: vh / 2,
-            scale: startScales[idx],
+            x: vw / 2,
+            y: vh / 2,
+            scale: startScale,
             rotateY: 360,
             rotateX: tilt,
           },
           {
             autoAlpha: 1,
-            left: () => {
-              const s = slot.getBoundingClientRect()
-              return s.left + s.width / 2
-            },
-            top: () => {
-              const s = slot.getBoundingClientRect()
-              return s.top + s.height / 2
-            },
+            x: () => item.endX,
+            y: () => item.endY,
             scale: 1,
             rotateY: 0,
             rotateX: 0,
@@ -204,29 +202,23 @@ export default function Hero() {
         )
       })
 
-      // Copy fades in while devices are settling
-      intro.to(headlineRef.current, { autoAlpha: 1, y: 0, duration: 0.85 }, isMobile ? 0.7 : 0.85)
+      intro.to(headlineRef.current, { y: 0, duration: 0.85 }, isMobile ? 0.7 : 0.85)
       intro.to(subheadlineRef.current, { autoAlpha: 1, y: 0, duration: 0.75 }, '-=0.5')
       intro.to(actionsRef.current, { autoAlpha: 1, y: 0, duration: 0.7 }, '-=0.45')
-
-      // Brief hold at rest before handoff so the settle reads cleanly
       intro.to({}, { duration: 0.12 })
       intro.add(teardownIntro)
 
-      // Start after layout settles (fonts / first paint) so slot rects are real.
       const startIntro = () => {
         if (introDone || window.scrollY > 40) {
-          gsap.set([bgRef.current, ...copyEls], { autoAlpha: 1, y: 0 })
+          gsap.set(fadeEls, { autoAlpha: 1, y: 0 })
+          gsap.set(headlineRef.current, { y: 0 })
           teardownIntro()
           return
         }
+        cacheSlotCenters()
         intro.play(0)
       }
-      if (document.fonts?.ready) {
-        document.fonts.ready.then(() => requestAnimationFrame(startIntro))
-      } else {
-        requestAnimationFrame(() => requestAnimationFrame(startIntro))
-      }
+      requestAnimationFrame(() => requestAnimationFrame(startIntro))
 
       gsap.to(showcaseWrap, {
         y: isMobile ? -24 : -48,
@@ -264,7 +256,7 @@ export default function Hero() {
     <section
       ref={sectionRef}
       aria-labelledby="hero-headline"
-      className="relative isolate flex min-h-screen min-h-[100dvh] items-center overflow-hidden px-5 py-[clamp(3.5rem,8vh,6rem)] sm:px-8 lg:px-12 xl:px-16"
+      className="relative isolate flex min-h-screen min-h-[100dvh] items-center overflow-hidden px-5 pt-[clamp(4.5rem,10vh,6.5rem)] pb-[clamp(3.5rem,8vh,6rem)] sm:px-8 lg:px-12 xl:px-16"
     >
       <div
         ref={bgRef}
@@ -305,6 +297,7 @@ export default function Hero() {
             </a>
             <button
               type="button"
+              onClick={() => setDemoOpen(true)}
               className="cursor-pointer rounded-[2px] border border-white/20 bg-transparent px-7 py-[1.05rem] font-sans text-[0.8125rem] font-medium tracking-[0.04em] text-[#f8f8f8] uppercase"
             >
               Watch Demo
@@ -321,6 +314,7 @@ export default function Hero() {
           </div>
         </div>
       </div>
+      <DemoModal open={demoOpen} onClose={closeDemo} />
     </section>
   )
 }
